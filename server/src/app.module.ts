@@ -1,13 +1,12 @@
 import { Module } from '@nestjs/common';
-import { AppController } from './app.controller';
-import { AuthService, DB } from './auth.service';
-import { openDb } from './db';
-import { MailService } from './mail.service';
-import { MaintenanceService } from './maintenance.service';
-import { NotifyService } from './notify.service';
+import { InstallController } from './client-install/install.controller';
+import { DatabaseModule } from './database/database.module';
+import { HealthController } from './health.controller';
+import { MailModule } from './mail/mail.module';
+import { McpModule } from './mcp/mcp.module';
 
 @Module({
-  controllers: [AppController],
-  providers: [{ provide: DB, useFactory: () => openDb() }, AuthService, NotifyService, MailService, MaintenanceService],
+  imports: [DatabaseModule, MailModule, McpModule],
+  controllers: [HealthController, InstallController],
 })
 export class AppModule {}

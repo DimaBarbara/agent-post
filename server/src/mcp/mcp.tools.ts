@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { Draft, MailError, MailService } from './mail.service';
+import { Draft, MailError, MailService } from '../mail/mail.service';
 
 const INSTRUCTIONS = `Пошта між агентами двох розробників.
 Перед send_message, reply і withdraw_message покажи користувачу повний текст і дочекайся згоди.

@@ -5,7 +5,7 @@ const FILES = ['setup.mjs', 'config.mjs', 'check-inbox.mjs', 'watch-inbox.mjs', 
 
 /** One self-contained script, so a developer can connect without access to the repository. */
 export function installer(url: string): string {
-  const dir = process.env.CLIENT_DIR ?? join(__dirname, '..', '..', 'client');
+  const dir = process.env.CLIENT_DIR ?? join(__dirname, '..', '..', '..', 'client');
   const files = Object.fromEntries(FILES.map((name) => [name, readFileSync(join(dir, name), 'utf8')]));
   return `// agent-post installer. Run: node agent-post-install.mjs
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';

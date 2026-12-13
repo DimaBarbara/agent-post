@@ -1,11 +1,10 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { dbPath } from './database';
 
 const KEEP_BACKUPS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-export const dbPath = () => process.env.DB_PATH ?? 'data/agent-post.db';
 
 /** One copy per day next to the database, the last KEEP_BACKUPS are kept. */
 export function backup(db: DatabaseSync): string {

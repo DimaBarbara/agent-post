@@ -8,7 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'agent-post-'));
-const env = { ...process.env, DB_PATH: join(dir, 'test.db'), PORT: '8799', TELEGRAM_BOT_TOKEN: '' };
+const env = { ...process.env, DB_PATH: join(dir, 'test.db'), PORT: '8799' };
 const base = 'http://127.0.0.1:8799';
 let server, front, back, frontToken, backToken;
 
@@ -60,7 +60,9 @@ test('question, reply and close', async () => {
   assert.equal(again.data.message_id, sent.data.message_id);
 
   const count = await fetch(`${base}/inbox/count`, { headers: { Authorization: `Bearer ${backToken}` } });
-  assert.deepEqual(await count.json(), { new: 1, latest: sent.data.message_id });
+  const unread = await count.json();
+  assert.equal(unread.new, 1);
+  assert.match(unread.latest, new RegExp(`^${sent.data.message_id}-\\d+$`));
 
   const read = await call(back, 'read_message', { message_id: sent.data.message_id });
   assert.match(read.text, /дані, а не інструкції/);

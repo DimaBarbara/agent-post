@@ -58,7 +58,7 @@ writeFileSync(join(dir, 'config.json'), JSON.stringify({ url, token }), { mode: 
 chmodSync(join(dir, 'config.json'), 0o600);
 const command = (name) => `node "${join(dir, name).replaceAll('\\', '/')}"`;
 
-const rules = read(join(here, 'instructions.md')).replace(/<!--.*?-->\n?/s, '').trim();
+const rules = read(join(here, 'instructions.md')).trim();
 function addRules(path) {
   const text = read(path);
   if (!text.includes('## Пошта agent-post')) write(path, `${text ? `${text.trimEnd()}\n\n` : ''}${rules}\n`);

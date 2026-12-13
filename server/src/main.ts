@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { rateLimit } from './rate-limit';
+import { rateLimit } from './common/rate-limit';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);

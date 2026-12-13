@@ -2,7 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export function openDb(path = process.env.DB_PATH ?? 'data/agent-post.db'): DatabaseSync {
+export const DB = Symbol('DB');
+
+export const dbPath = () => process.env.DB_PATH ?? 'data/agent-post.db';
+
+export function openDb(path = dbPath()): DatabaseSync {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec(`
@@ -10,8 +14,7 @@ export function openDb(path = process.env.DB_PATH ?? 'data/agent-post.db'): Data
     PRAGMA busy_timeout = 5000;
     CREATE TABLE IF NOT EXISTS users (
       address TEXT PRIMARY KEY,
-      token_hash TEXT NOT NULL,
-      telegram_chat_id TEXT
+      token_hash TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS threads (
       id INTEGER PRIMARY KEY,

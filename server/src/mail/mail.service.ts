@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { DatabaseSync } from 'node:sqlite';
-import { DB } from './auth.service';
-import { NotifyService } from './notify.service';
+import { DB } from '../database/database';
 
 export const MAX_BODY_BYTES = 32 * 1024;
 const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
@@ -28,10 +27,7 @@ export class MailError extends Error {}
 
 @Injectable()
 export class MailService {
-  constructor(
-    @Inject(DB) private readonly db: DatabaseSync,
-    @Inject(NotifyService) private readonly notify: NotifyService,
-  ) {}
+  constructor(@Inject(DB) private readonly db: DatabaseSync) {}
 
   send(me: string, input: Draft & { to: string; subject: string; project?: string }) {
     if (input.to === me) throw new MailError('Не можна писати самому собі.');
@@ -48,7 +44,6 @@ export class MailService {
         .run(input.subject, input.project ?? null).lastInsertRowid,
     );
     const messageId = this.insert(threadId, me, input.to, input);
-    void this.notify.newMessage(input.to, me, input.subject);
     return { thread_id: threadId, message_id: messageId };
   }
 
@@ -71,7 +66,6 @@ export class MailService {
                 WHERE thread_id = ? AND recipient = ? AND status IN ('new', 'read')`)
       .run(input.thread_id, me);
     const messageId = this.insert(input.thread_id, me, to, input);
-    void this.notify.newMessage(to, me, String(thread.subject));
     return { thread_id: input.thread_id, message_id: messageId };
   }
 
@@ -88,12 +82,13 @@ export class MailService {
       .all(me, project ?? null, project ?? null);
   }
 
-  unread(me: string): { new: number; latest: number } {
+  /** `latest` stays unique even when SQLite reuses ids after letters are deleted. */
+  unread(me: string): { new: number; latest: string } {
     const row = this.db
-      .prepare(`SELECT COUNT(*) AS n, COALESCE(MAX(id), 0) AS latest FROM messages
+      .prepare(`SELECT COUNT(*) AS n, MAX(id) AS id, MAX(created_at) AS at FROM messages
                 WHERE recipient = ? AND status = 'new'`)
       .get(me)!;
-    return { new: Number(row.n), latest: Number(row.latest) };
+    return { new: Number(row.n), latest: row.id ? `${row.id}-${Date.parse(String(row.at))}` : '' };
   }
 
   read(me: string, messageId: number) {
@@ -131,6 +126,17 @@ export class MailService {
     this.thread(me, threadId);
     this.db.prepare(`UPDATE threads SET status = 'closed' WHERE id = ?`).run(threadId);
     return { closed: threadId };
+  }
+
+  all() {
+    return this.db
+      .prepare(`SELECT m.thread_id, t.subject, m.sender, m.recipient, m.created_at, m.status, m.body
+                FROM messages m JOIN threads t ON t.id = m.thread_id ORDER BY m.thread_id, m.id`)
+      .all();
+  }
+
+  clear(): void {
+    this.db.exec('DELETE FROM messages; DELETE FROM threads;');
   }
 
   addresses(me: string): string[] {

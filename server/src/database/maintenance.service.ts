@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { DatabaseSync } from 'node:sqlite';
-import { DB } from './auth.service';
+import { DB } from './database';
 import { backup, purge } from './maintenance';
 
 @Injectable()

@@ -5,20 +5,11 @@ services:
       dockerfile: server/Dockerfile
     restart: unless-stopped
     environment:
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       RETENTION_DAYS: ${RETENTION_DAYS:-90}
     ports:
       - "127.0.0.1:8787:8787"
     volumes:
       - data:/data
-
-  # Temporary public HTTPS address for a test, no domain needed:
-  #   docker compose --profile tunnel up -d && docker compose logs tunnel
-  tunnel:
-    image: cloudflare/cloudflared:latest
-    profiles: [tunnel]
-    command: tunnel --no-autoupdate --url http://app:8787
-    depends_on: [app]
 
 volumes:
   data:
