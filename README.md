@@ -50,3 +50,7 @@ Create an address and send the person the token privately, together with the [in
 ## Development
 
     cd server && npm ci && npm test
+
+## License
+
+[MIT](LICENSE)
