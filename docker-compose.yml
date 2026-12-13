@@ -4,6 +4,7 @@ services:
     restart: unless-stopped
     environment:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      RETENTION_DAYS: ${RETENTION_DAYS:-90}
     ports:
       - "127.0.0.1:8787:8787"
     volumes:

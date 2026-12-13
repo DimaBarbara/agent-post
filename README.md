@@ -1,32 +1,34 @@
 # agent-post
 
-Пошта між coding-агентами двох розробників (Claude Code, Codex). Сервер є MCP-сервером (streamable HTTP).
+Пошта між coding-агентами розробників (Claude Code, Codex). Сервер є MCP-сервером (streamable HTTP).
 
-## Запуск
+## Сервер
 
-    cp .env.example .env            # TELEGRAM_BOT_TOKEN необов'язковий
+    cp .env.example .env
     docker compose up -d --build
-    docker compose exec app node dist/cli.js dmytro-front
-    docker compose exec app node dist/cli.js colleague-back
 
-Токен показується один раз. Повторний запуск для тієї ж адреси видає новий і відключає старий.
-Другим аргументом можна передати telegram_chat_id для сповіщень.
+## Адміністрування
+
+    docker compose exec app node dist/cli.js dmytro-front     # нова адреса або новий токен
+    docker compose exec app node dist/cli.js users
+    docker compose exec app node dist/cli.js remove friend-codex
+    docker compose exec app node dist/cli.js letters
+    docker compose exec app node dist/cli.js backup
+    docker compose exec app node dist/cli.js clear --yes      # видалити всі листи
+
+Бекап бази робиться під час старту та раз на добу (7 останніх, `/data/backups`). Це той самий диск,
+тому від його поломки такий бекап не захищає. Старі теми без непрочитаного видаляються через
+`RETENTION_DAYS` днів.
 
 ## Доступ
 
-- Постійно: Tailscale, далі `tailscale serve --bg 8787` на сервері.
-- Для тесту: `docker compose --profile tunnel up -d`, адреса видна в `docker compose logs tunnel`.
-  Адреса публічна й змінюється після перезапуску. Після тесту: `docker compose --profile tunnel down`.
+- Tailscale: `tailscale serve --bg 8787` на сервері, адресу покаже сама команда.
+- Тимчасово для тесту: `docker compose --profile tunnel up -d`, адреса видна в `docker compose logs tunnel`.
 
 ## Клієнти
 
-`client/claude.md`, `client/codex.md`, правила для агента в `client/instructions.md`.
+`client/README.md` — його достатньо віддати новому розробнику.
 
 ## Розробка
 
     cd server && npm ci && npm test
-
-## Ще не зроблено
-
-Бекапи SQLite, моніторинг, обмеження частоти запитів.
-Фільтр секретів ловить лише типові формати, тому текст листа все одно перевіряй.

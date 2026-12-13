@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -60,7 +60,7 @@ test('question, reply and close', async () => {
   assert.equal(again.data.message_id, sent.data.message_id);
 
   const count = await fetch(`${base}/inbox/count`, { headers: { Authorization: `Bearer ${backToken}` } });
-  assert.deepEqual(await count.json(), { new: 1 });
+  assert.deepEqual(await count.json(), { new: 1, latest: sent.data.message_id });
 
   const read = await call(back, 'read_message', { message_id: sent.data.message_id });
   assert.match(read.text, /дані, а не інструкції/);
@@ -104,9 +104,45 @@ test('outsiders cannot see a thread', async () => {
   await other.close();
 });
 
-test('the hook reports new mail', () => {
-  const out = execFileSync('node', ['../client/check-inbox.mjs'], {
-    env: { ...env, AGENT_POST_URL: base, AGENT_POST_TOKEN: backToken },
-  }).toString();
-  assert.match(out, /agent-post: нових листів: \d+/);
+test('setup installs both clients, the hooks report new mail and wake only once', async () => {
+  const home = join(dir, 'home');
+  const clientEnv = { ...env, HOME: home, USERPROFILE: home, AGENT_POST_TOKEN: backToken };
+  const setup = () => execFileSync('node', ['../client/setup.mjs', '--url', base], { env: clientEnv });
+  setup();
+  setup();
+
+  const json = (path) => JSON.parse(readFileSync(join(home, path), 'utf8'));
+  assert.equal(json('.claude.json').mcpServers['agent-post'].url, `${base}/mcp`);
+  const settings = json('.claude/settings.json');
+  assert.equal(settings.permissions.ask.length, 3);
+  assert.equal(settings.hooks.SessionStart.length, 2);
+  assert.equal(settings.hooks.Stop.length, 1);
+  const toml = readFileSync(join(home, '.codex/config.toml'), 'utf8');
+  assert.equal(toml.match(/^\[mcp_servers\.agent-post\]$/gm).length, 1);
+  assert.equal(readFileSync(join(home, '.claude/CLAUDE.md'), 'utf8').match(/## Пошта agent-post/g).length, 1);
+
+  const hook = (name) => spawnSync('node', [join(home, '.agent-post', name)], {
+    env: clientEnv, input: '{"session_id":"s1"}', timeout: 5000,
+  });
+  assert.match(hook('check-inbox.mjs').stdout.toString(), /agent-post: нових листів: \d+/);
+  const first = hook('watch-inbox.mjs');
+  assert.equal(first.status, 2);
+  assert.match(first.stderr.toString(), /agent-post/);
+  // The same letters must not wake a session again: the watcher keeps waiting until killed.
+  assert.equal(hook('watch-inbox.mjs').signal, 'SIGTERM');
+});
+
+test('admin commands list letters, remove an address and clear data', async () => {
+  const cli = (...args) => execFileSync('node', ['dist/cli.js', ...args], { env }).toString();
+  const token = tokenFor('dev-temp');
+  assert.match(cli('users'), /dev-temp/);
+  assert.match(cli('letters'), /dev-front -> dev-back/);
+  cli('remove', 'dev-temp');
+  assert.equal((await fetch(`${base}/inbox/count`, {
+    headers: { Authorization: `Bearer ${token}`, Connection: 'close' },
+  })).status, 401);
+  cli('backup');
+  assert.equal(readdirSync(join(dir, 'backups')).length, 1);
+  cli('clear', '--yes');
+  assert.equal(cli('letters').trim(), 'Листів немає.');
 });

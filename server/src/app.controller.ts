@@ -19,7 +19,7 @@ export class AppController {
 
   @Get('inbox/count')
   count(@Req() req: Request) {
-    return { new: this.mail.newCount(this.me(req)) };
+    return this.mail.unread(this.me(req));
   }
 
   /** Stateless streamable HTTP: a fresh MCP server per request, bound to the token owner. */

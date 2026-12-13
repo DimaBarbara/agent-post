@@ -88,10 +88,12 @@ export class MailService {
       .all(me, project ?? null, project ?? null);
   }
 
-  newCount(me: string): number {
-    return Number(
-      this.db.prepare(`SELECT COUNT(*) AS n FROM messages WHERE recipient = ? AND status = 'new'`).get(me)!.n,
-    );
+  unread(me: string): { new: number; latest: number } {
+    const row = this.db
+      .prepare(`SELECT COUNT(*) AS n, COALESCE(MAX(id), 0) AS latest FROM messages
+                WHERE recipient = ? AND status = 'new'`)
+      .get(me)!;
+    return { new: Number(row.n), latest: Number(row.latest) };
   }
 
   read(me: string, messageId: number) {
