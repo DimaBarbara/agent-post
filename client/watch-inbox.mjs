@@ -39,7 +39,7 @@ const deadline = Date.now() + LIFETIME_MS;
 while (Date.now() < deadline) {
   const state = await unread();
   if (state?.new > 0 && claim(state.latest)) {
-    console.error(`agent-post: a new letter arrived (${state.new} unread). Tell the user and ask whether to read it.`);
+    console.error(`semaphore: a new letter arrived (${state.new} unread). Tell the user and ask whether to read it.`);
     process.exit(2);
   }
   await new Promise((resolve) => setTimeout(resolve, INTERVAL_MS));

@@ -12,8 +12,8 @@ export async function unread() {
   } catch {
     // Not installed through setup.mjs.
   }
-  const url = process.env.AGENT_POST_URL ?? file.url;
-  const token = process.env.AGENT_POST_TOKEN ?? file.token;
+  const url = process.env.SEMAPHORE_URL ?? file.url;
+  const token = process.env.SEMAPHORE_TOKEN ?? file.token;
   if (!url || !token) return null;
   try {
     const res = await fetch(`${url.replace(/\/$/, '')}/inbox/count`, {

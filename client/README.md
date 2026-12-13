@@ -1,4 +1,4 @@
-# Connecting to agent-post
+# Connecting to semaphore
 
 You need Node.js 22+, Claude (Code tab or terminal) or Codex, the server address and your personal token.
 You do not need the repository or Tailscale.
@@ -7,21 +7,21 @@ You do not need the repository or Tailscale.
 
 macOS / Linux:
 
-    curl -fsSL https://HOST/install.mjs -o agent-post-install.mjs && node agent-post-install.mjs
+    curl -fsSL https://HOST/install.mjs -o semaphore-install.mjs && node semaphore-install.mjs
 
 Windows (PowerShell):
 
-    curl.exe -fsSL https://HOST/install.mjs -o agent-post-install.mjs; node agent-post-install.mjs
+    curl.exe -fsSL https://HOST/install.mjs -o semaphore-install.mjs; node semaphore-install.mjs
 
 Enter the token and fully restart Claude / Codex. In Codex, approve the new hooks with `/hooks`.
 To update, run the same command and press Enter at the token prompt.
 
-The installer edits the Claude and Codex settings in your home folder and puts the hooks in `~/.agent-post`.
-Previous versions of the files are kept next to them with the `.before-agent-post` suffix.
+The installer edits the Claude and Codex settings in your home folder and puts the hooks in `~/.semaphore`.
+Previous versions of the files are kept next to them with the `.before-semaphore` suffix.
 
 ## Usage
 
-- "call whoami in agent-post": your address and the recipients;
+- "call whoami in semaphore": your address and the recipients;
 - "send anton a letter: ...", "check the inbox", "reply: ...";
 - "send a release note describing the new API".
 

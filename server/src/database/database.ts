@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 export const DB = Symbol('DB');
 
-export const dbPath = () => process.env.DB_PATH ?? 'data/agent-post.db';
+export const dbPath = () => process.env.DB_PATH ?? 'data/semaphore.db';
 
 export function openDb(path = dbPath()): DatabaseSync {
   mkdirSync(dirname(path), { recursive: true });

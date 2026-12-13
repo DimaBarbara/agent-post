@@ -10,7 +10,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function backup(db: DatabaseSync): string {
   const dir = join(dirname(dbPath()), 'backups');
   mkdirSync(dir, { recursive: true });
-  const file = join(dir, `agent-post-${new Date().toISOString().slice(0, 10)}.db`);
+  const file = join(dir, `semaphore-${new Date().toISOString().slice(0, 10)}.db`);
   rmSync(file, { force: true });
   db.prepare('VACUUM INTO ?').run(file);
   const copies = readdirSync(dir).filter((name) => name.endsWith('.db')).sort();

@@ -7,7 +7,7 @@ import { after, before, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
-const dir = mkdtempSync(join(tmpdir(), 'agent-post-'));
+const dir = mkdtempSync(join(tmpdir(), 'semaphore-'));
 const env = { ...process.env, DB_PATH: join(dir, 'test.db'), PORT: '8799' };
 const base = 'http://127.0.0.1:8799';
 let server, front, back, frontToken, backToken;
@@ -108,31 +108,35 @@ test('outsiders cannot see a thread', async () => {
 
 test('setup installs both clients, the hooks report new mail and wake only once', async () => {
   const home = join(dir, 'home');
-  const clientEnv = { ...env, HOME: home, USERPROFILE: home, AGENT_POST_TOKEN: backToken };
+  const clientEnv = { ...env, HOME: home, USERPROFILE: home, SEMAPHORE_TOKEN: backToken };
   const setup = () => execFileSync('node', ['../client/setup.mjs', '--url', base], { env: clientEnv });
   mkdirSync(join(home, '.claude'), { recursive: true });
-  writeFileSync(join(home, '.claude/CLAUDE.md'), '# Mine\n\n## Old agent-post\n- old rule\n');
+  writeFileSync(join(home, '.claude/CLAUDE.md'), '# Mine\n\n## Old semaphore\n- old rule\n\n## Mail: agent-post\n- legacy rule\n');
+  writeFileSync(join(home, '.claude.json'), JSON.stringify({ mcpServers: { 'agent-post': {}, other: {} } }));
+  mkdirSync(join(home, '.agent-post'), { recursive: true });
   setup();
   setup();
 
   const json = (path) => JSON.parse(readFileSync(join(home, path), 'utf8'));
-  assert.equal(json('.claude.json').mcpServers['agent-post'].url, `${base}/mcp`);
+  assert.equal(json('.claude.json').mcpServers['semaphore'].url, `${base}/mcp`);
   const settings = json('.claude/settings.json');
   assert.equal(settings.permissions.ask.length, 3);
   assert.equal(settings.hooks.SessionStart.length, 2);
   assert.equal(settings.hooks.Stop.length, 1);
   const toml = readFileSync(join(home, '.codex/config.toml'), 'utf8');
-  assert.equal(toml.match(/^\[mcp_servers\.agent-post\]$/gm).length, 1);
-  assert.equal(readFileSync(join(home, '.claude/CLAUDE.md'), 'utf8').match(/## Mail: agent-post/g).length, 1);
-  assert.doesNotMatch(readFileSync(join(home, '.claude/CLAUDE.md'), 'utf8'), /old rule/);
+  assert.equal(toml.match(/^\[mcp_servers\.semaphore\]$/gm).length, 1);
+  assert.equal(readFileSync(join(home, '.claude/CLAUDE.md'), 'utf8').match(/## Mail: semaphore/g).length, 1);
+  assert.doesNotMatch(readFileSync(join(home, '.claude/CLAUDE.md'), 'utf8'), /old rule|legacy rule/);
+  assert.deepEqual(Object.keys(json('.claude.json').mcpServers).sort(), ['other', 'semaphore']);
+  assert.equal(existsSync(join(home, '.agent-post')), false);
 
-  const hook = (name) => spawnSync('node', [join(home, '.agent-post', name)], {
+  const hook = (name) => spawnSync('node', [join(home, '.semaphore', name)], {
     env: clientEnv, input: '{"session_id":"s1"}', timeout: 5000,
   });
-  assert.match(hook('check-inbox.mjs').stdout.toString(), /agent-post: \d+ new letter/);
+  assert.match(hook('check-inbox.mjs').stdout.toString(), /semaphore: \d+ new letter/);
   const first = hook('watch-inbox.mjs');
   assert.equal(first.status, 2);
-  assert.match(first.stderr.toString(), /agent-post/);
+  assert.match(first.stderr.toString(), /semaphore/);
   // The same letters must not wake a session again: the watcher keeps waiting until killed.
   assert.equal(hook('watch-inbox.mjs').signal, 'SIGTERM');
 });
@@ -142,10 +146,10 @@ test('the installer works without the repository', async () => {
   const file = join(dir, 'install.mjs');
   writeFileSync(file, script);
   const home = join(dir, 'home2');
-  execFileSync('node', [file], { env: { ...env, HOME: home, USERPROFILE: home, AGENT_POST_TOKEN: backToken } });
+  execFileSync('node', [file], { env: { ...env, HOME: home, USERPROFILE: home, SEMAPHORE_TOKEN: backToken } });
   const claude = JSON.parse(readFileSync(join(home, '.claude.json'), 'utf8'));
-  assert.equal(claude.mcpServers['agent-post'].url, `${base}/mcp`);
-  assert.ok(existsSync(join(home, '.agent-post', 'watch-inbox.mjs')));
+  assert.equal(claude.mcpServers['semaphore'].url, `${base}/mcp`);
+  assert.ok(existsSync(join(home, '.semaphore', 'watch-inbox.mjs')));
 });
 
 test('guessing tokens gets blocked, other clients are not affected', async () => {

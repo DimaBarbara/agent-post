@@ -1,7 +1,7 @@
-// Connects Claude Code (terminal or the Code tab of the desktop app) and Codex to an agent-post server.
+// Connects Claude Code (terminal or the Code tab of the desktop app) and Codex to an semaphore server.
 //   node client/setup.mjs --url https://HOST
-// The token is asked interactively (or taken from AGENT_POST_TOKEN). Safe to run again.
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// The token is asked interactively (or taken from SEMAPHORE_TOKEN). Safe to run again.
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -25,12 +25,12 @@ if (flag < 0 || !url?.startsWith('http')) {
 }
 let previous;
 try {
-  previous = JSON.parse(readFileSync(join(home, '.agent-post', 'config.json'), 'utf8')).token;
+  previous = JSON.parse(readFileSync(join(home, '.semaphore', 'config.json'), 'utf8')).token;
 } catch {
   // First install.
 }
 const token =
-  process.env.AGENT_POST_TOKEN ??
+  process.env.SEMAPHORE_TOKEN ??
   ((await ask(previous ? 'Token (Enter keeps the current one): ' : 'Token: ')) || previous);
 if (!/^[0-9a-f]{64}$/.test(token)) {
   console.error('The token must be 64 characters (0-9, a-f).');
@@ -41,7 +41,7 @@ const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '');
 function write(path, content) {
   mkdirSync(dirname(path), { recursive: true });
   // Keep the previous version of files we did not create ourselves.
-  if (existsSync(path) && !existsSync(`${path}.before-agent-post`)) copyFileSync(path, `${path}.before-agent-post`);
+  if (existsSync(path) && !existsSync(`${path}.before-semaphore`)) copyFileSync(path, `${path}.before-semaphore`);
   writeFileSync(path, content);
 }
 function editJson(path, change) {
@@ -51,7 +51,7 @@ function editJson(path, change) {
 }
 
 // Hook scripts and their settings live in one place, independent of the repository folder.
-const dir = join(home, '.agent-post');
+const dir = join(home, '.semaphore');
 mkdirSync(dir, { recursive: true });
 for (const name of ['config.mjs', 'check-inbox.mjs', 'watch-inbox.mjs']) copyFileSync(join(here, name), join(dir, name));
 writeFileSync(join(dir, 'config.json'), JSON.stringify({ url, token }), { mode: 0o600 });
@@ -62,18 +62,42 @@ const rules = read(join(here, 'instructions.md')).trim();
 function addRules(path) {
   const text = read(path);
   // Replace an earlier version of the section so updates do not pile up.
-  const rest = text.replace(/^## [^\n]*agent-post\n(?:- .*\n?)*/m, '').trimEnd();
+  const rest = text.replace(/^## [^\n]*semaphore\n(?:- .*\n?)*/m, '').trimEnd();
   write(path, `${rest ? `${rest}\n\n` : ''}${rules}\n`);
 }
+
+// The project was called agent-post: remove what that install left behind.
+function removeAgentPost() {
+  const claude = join(home, '.claude.json');
+  if (read(claude).includes('agent-post')) editJson(claude, (data) => delete data.mcpServers?.['agent-post']);
+  const settings = join(home, '.claude', 'settings.json');
+  if (read(settings).includes('agent-post')) {
+    editJson(settings, (data) => {
+      if (data.permissions?.ask) data.permissions.ask = data.permissions.ask.filter((rule) => !rule.includes('agent-post'));
+      for (const [event, entries] of Object.entries(data.hooks ?? {})) {
+        data.hooks[event] = entries.filter((entry) => !JSON.stringify(entry).includes('.agent-post'));
+      }
+    });
+  }
+  const codex = join(home, '.codex', 'config.toml');
+  if (read(codex).includes('# >>> agent-post')) {
+    write(codex, read(codex).replace(/\n*# >>> agent-post[\s\S]*?# <<< agent-post\n?/, '\n'));
+  }
+  for (const path of [join(home, '.claude', 'CLAUDE.md'), join(home, '.codex', 'AGENTS.md')]) {
+    if (read(path).includes('agent-post')) write(path, read(path).replace(/^## [^\n]*agent-post\n(?:- .*\n?)*/m, ''));
+  }
+  rmSync(join(home, '.agent-post'), { recursive: true, force: true });
+}
+removeAgentPost();
 
 // Claude Code
 editJson(join(home, '.claude.json'), (data) => {
   data.mcpServers ??= {};
-  data.mcpServers['agent-post'] = { type: 'http', url: `${url}/mcp`, headers: { Authorization: `Bearer ${token}` } };
+  data.mcpServers['semaphore'] = { type: 'http', url: `${url}/mcp`, headers: { Authorization: `Bearer ${token}` } };
 });
 editJson(join(home, '.claude', 'settings.json'), (data) => {
   data.permissions ??= {};
-  const asks = ['send_message', 'reply', 'withdraw_message'].map((tool) => `mcp__agent-post__${tool}`);
+  const asks = ['send_message', 'reply', 'withdraw_message'].map((tool) => `mcp__semaphore__${tool}`);
   data.permissions.ask = [...new Set([...(data.permissions.ask ?? []), ...asks])];
   data.hooks ??= {};
   const add = (event, name, extra = {}) => {
@@ -91,20 +115,20 @@ addRules(join(home, '.claude', 'CLAUDE.md'));
 
 // Codex
 const toml = join(home, '.codex', 'config.toml');
-const START = '# >>> agent-post';
-const END = '# <<< agent-post';
+const START = '# >>> semaphore';
+const END = '# <<< semaphore';
 const existing = read(toml).replace(new RegExp(`\\n*${START}[\\s\\S]*?${END}\\n?`), '\n').trimEnd();
-if (existing.includes('[mcp_servers.agent-post]')) {
-  console.warn(`Codex: ${toml} already has a manually added agent-post. Remove it and run again.`);
+if (existing.includes('[mcp_servers.semaphore]')) {
+  console.warn(`Codex: ${toml} already has a manually added semaphore. Remove it and run again.`);
 } else {
   const tools = ['send_message', 'reply', 'withdraw_message']
-    .map((tool) => `[mcp_servers.agent-post.tools.${tool}]\napproval_mode = "prompt"`)
+    .map((tool) => `[mcp_servers.semaphore.tools.${tool}]\napproval_mode = "prompt"`)
     .join('\n\n');
   const hooks = ['SessionStart', 'UserPromptSubmit']
     .map((event) => `[[hooks.${event}]]\n[[hooks.${event}.hooks]]\ntype = "command"\ncommand = '${command('check-inbox.mjs')}'`)
     .join('\n\n');
   const block = `${START}
-[mcp_servers.agent-post]
+[mcp_servers.semaphore]
 url = "${url}/mcp"
 http_headers = { "Authorization" = "Bearer ${token}" }
 
@@ -116,5 +140,5 @@ ${END}`;
   addRules(join(home, '.codex', 'AGENTS.md'));
 }
 
-console.log(`Done. Restart Claude / Codex and ask: "call whoami in agent-post".
+console.log(`Done. Restart Claude / Codex and ask: "call whoami in semaphore".
 In Codex, approve the new hooks with /hooks.`);

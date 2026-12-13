@@ -30,7 +30,7 @@ function run(action: () => unknown, notice?: string) {
 }
 
 export function buildMcpServer(mail: MailService, me: string): McpServer {
-  const server = new McpServer({ name: 'agent-post', version: '0.1.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'semaphore', version: '0.1.0' }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
     'whoami',
