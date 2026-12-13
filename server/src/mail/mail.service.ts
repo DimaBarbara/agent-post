@@ -30,9 +30,9 @@ export class MailService {
   constructor(@Inject(DB) private readonly db: DatabaseSync) {}
 
   send(me: string, input: Draft & { to: string; subject: string; project?: string }) {
-    if (input.to === me) throw new MailError('Не можна писати самому собі.');
+    if (input.to === me) throw new MailError('You cannot write to yourself.');
     if (!this.db.prepare('SELECT 1 FROM users WHERE address = ?').get(input.to)) {
-      throw new MailError(`Немає адресата "${input.to}". Відомі: ${this.addresses(me).join(', ') || 'нікого'}.`);
+      throw new MailError(`Unknown recipient "${input.to}". Known: ${this.addresses(me).join(', ') || 'nobody'}.`);
     }
     this.check(input.body, input.subject, input.branch, input.commit, input.endpoint, input.file, input.project);
     const duplicate = this.findDuplicate(me, input.to, input.body, input.subject);
@@ -49,7 +49,7 @@ export class MailService {
 
   reply(me: string, input: Draft & { thread_id: number; last_seen_message_id: number }) {
     const thread = this.thread(me, input.thread_id);
-    if (thread.status === 'closed') throw new MailError('Тема закрита. Створи новий лист.');
+    if (thread.status === 'closed') throw new MailError('The thread is closed. Send a new letter.');
     this.check(input.body, input.branch, input.commit, input.endpoint, input.file);
 
     const messages = this.messages(input.thread_id);
@@ -59,7 +59,7 @@ export class MailService {
       return { thread_id: input.thread_id, message_id: Number(last.id), duplicate: true };
     }
     if (Number(last.id) !== input.last_seen_message_id) {
-      throw new MailError(`У темі є новіші повідомлення. Прочитай лист ${last.id} і тоді відповідай.`);
+      throw new MailError(`The thread has newer messages. Read letter ${last.id} first, then reply.`);
     }
     this.db
       .prepare(`UPDATE messages SET status = 'answered'
@@ -94,7 +94,7 @@ export class MailService {
   read(me: string, messageId: number) {
     const row = this.db.prepare('SELECT thread_id, recipient FROM messages WHERE id = ?').get(messageId);
     const thread = row && this.participates(me, Number(row.thread_id));
-    if (!row || !thread || !this.visible(me, messageId)) throw new MailError('Такого листа немає.');
+    if (!row || !thread || !this.visible(me, messageId)) throw new MailError('No such letter.');
     this.db
       .prepare(`UPDATE messages SET status = 'read' WHERE id = ? AND recipient = ? AND status = 'new'`)
       .run(messageId, me);
@@ -105,7 +105,7 @@ export class MailService {
     const changed = this.db
       .prepare(`UPDATE messages SET status = 'withdrawn' WHERE id = ? AND sender = ? AND status = 'new'`)
       .run(messageId, me).changes;
-    if (!changed) throw new MailError('Відкликати можна лише свій ще не прочитаний лист.');
+    if (!changed) throw new MailError('You can only withdraw your own letter while it is unread.');
     return { withdrawn: messageId };
   }
 
@@ -149,10 +149,10 @@ export class MailService {
   private check(...parts: (string | undefined)[]) {
     const text = parts.filter(Boolean).join('\n');
     if (Buffer.byteLength(text) > MAX_BODY_BYTES) {
-      throw new MailError('Лист більший за 32 КБ. Скороти його й пошлися на commit.');
+      throw new MailError('The letter is over 32 KB. Shorten it and refer to a commit.');
     }
     if (SECRET_PATTERNS.some((pattern) => pattern.test(text))) {
-      throw new MailError('Схоже, в листі є ключ або пароль. Прибери його.');
+      throw new MailError('The letter seems to contain a key or a password. Remove it.');
     }
   }
 
@@ -191,7 +191,7 @@ export class MailService {
 
   private thread(me: string, threadId: number) {
     const thread = this.participates(me, threadId);
-    if (!thread || !this.messages(threadId).length) throw new MailError('Такої теми немає.');
+    if (!thread || !this.messages(threadId).length) throw new MailError('No such thread.');
     return thread;
   }
 

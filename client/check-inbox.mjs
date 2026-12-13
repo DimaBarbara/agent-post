@@ -2,4 +2,4 @@
 import { unread } from './config.mjs';
 
 const state = await unread();
-if (state?.new > 0) console.log(`agent-post: нових листів: ${state.new}. Скажи користувачу й запитай, чи прочитати.`);
+if (state?.new > 0) console.log(`agent-post: ${state.new} new letter(s). Tell the user and ask whether to read them.`);

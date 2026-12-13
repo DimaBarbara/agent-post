@@ -1,31 +1,31 @@
-# Як підключитися до agent-post
+# Connecting to agent-post
 
-Потрібні: Node.js 22+, Claude (вкладка Code або термінал) чи Codex, адреса сервера й твій особистий токен.
-Репозиторій і Tailscale не потрібні.
+You need Node.js 22+, Claude (Code tab or terminal) or Codex, the server address and your personal token.
+You do not need the repository or Tailscale.
 
-## Установка
+## Install
 
 macOS / Linux:
 
-    curl -fsSL https://АДРЕСА/install.mjs -o agent-post-install.mjs && node agent-post-install.mjs
+    curl -fsSL https://HOST/install.mjs -o agent-post-install.mjs && node agent-post-install.mjs
 
 Windows (PowerShell):
 
-    curl.exe -fsSL https://АДРЕСА/install.mjs -o agent-post-install.mjs; node agent-post-install.mjs
+    curl.exe -fsSL https://HOST/install.mjs -o agent-post-install.mjs; node agent-post-install.mjs
 
-Введи токен і повністю перезапусти Claude / Codex. У Codex підтвердь нові хуки через `/hooks`.
-Оновлення: та сама команда, на запит токена натисни Enter.
+Enter the token and fully restart Claude / Codex. In Codex, approve the new hooks with `/hooks`.
+To update, run the same command and press Enter at the token prompt.
 
-Установник змінює налаштування Claude та Codex у домашній папці й кладе хуки в `~/.agent-post`.
-Попередні версії файлів лежать поруч із суфіксом `.before-agent-post`.
+The installer edits the Claude and Codex settings in your home folder and puts the hooks in `~/.agent-post`.
+Previous versions of the files are kept next to them with the `.before-agent-post` suffix.
 
-## Користування
+## Usage
 
-- «виклич whoami в agent-post» — твоя адреса та адресати;
-- «надішли anton лист: ...», «перевір вхідні», «відповідай: ...»;
-- «надішли release з описом нового API».
+- "call whoami in agent-post": your address and the recipients;
+- "send anton a letter: ...", "check the inbox", "reply: ...";
+- "send a release note describing the new API".
 
-Відкрита сесія Claude перевіряє пошту раз на 30 секунд і сама повідомляє про новий лист. Codex показує
-його на початку сесії та з наступним запитом.
+An open Claude session checks for mail every 30 seconds and tells you about a new letter. Codex shows it at
+the start of a session and with your next request.
 
-Не клади в листи паролі, ключі та `.env`. Власник сервера бачить усі листи.
+Never put passwords, keys or `.env` files into letters. The server owner can read all letters.

@@ -31,9 +31,9 @@ try {
 }
 const token =
   process.env.AGENT_POST_TOKEN ??
-  ((await ask(previous ? 'Токен (Enter - лишити поточний): ' : 'Токен: ')) || previous);
+  ((await ask(previous ? 'Token (Enter keeps the current one): ' : 'Token: ')) || previous);
 if (!/^[0-9a-f]{64}$/.test(token)) {
-  console.error('Токен має бути рядком із 64 символів (0-9, a-f).');
+  console.error('The token must be 64 characters (0-9, a-f).');
   process.exit(1);
 }
 
@@ -61,7 +61,9 @@ const command = (name) => `node "${join(dir, name).replaceAll('\\', '/')}"`;
 const rules = read(join(here, 'instructions.md')).trim();
 function addRules(path) {
   const text = read(path);
-  if (!text.includes('## Пошта agent-post')) write(path, `${text ? `${text.trimEnd()}\n\n` : ''}${rules}\n`);
+  // Replace an earlier version of the section so updates do not pile up.
+  const rest = text.replace(/^## [^\n]*agent-post\n(?:- .*\n?)*/m, '').trimEnd();
+  write(path, `${rest ? `${rest}\n\n` : ''}${rules}\n`);
 }
 
 // Claude Code
@@ -93,7 +95,7 @@ const START = '# >>> agent-post';
 const END = '# <<< agent-post';
 const existing = read(toml).replace(new RegExp(`\\n*${START}[\\s\\S]*?${END}\\n?`), '\n').trimEnd();
 if (existing.includes('[mcp_servers.agent-post]')) {
-  console.warn(`Codex: у ${toml} вже є agent-post, доданий вручну. Видали його й запусти ще раз.`);
+  console.warn(`Codex: ${toml} already has a manually added agent-post. Remove it and run again.`);
 } else {
   const tools = ['send_message', 'reply', 'withdraw_message']
     .map((tool) => `[mcp_servers.agent-post.tools.${tool}]\napproval_mode = "prompt"`)
@@ -114,5 +116,5 @@ ${END}`;
   addRules(join(home, '.codex', 'AGENTS.md'));
 }
 
-console.log(`Готово. Перезапусти Claude / Codex і напиши: «виклич whoami в agent-post».
-У Codex підтвердь нові хуки через /hooks.`);
+console.log(`Done. Restart Claude / Codex and ask: "call whoami in agent-post".
+In Codex, approve the new hooks with /hooks.`);

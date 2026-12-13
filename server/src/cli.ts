@@ -32,7 +32,7 @@ switch (command) {
     break;
   case 'letters': {
     const letters = mail.all();
-    if (!letters.length) console.log('Листів немає.');
+    if (!letters.length) console.log('No letters.');
     for (const m of letters) {
       console.log(`\n#${m.thread_id} ${m.subject} | ${m.sender} -> ${m.recipient} | ${m.created_at} | ${m.status}\n${m.body}`);
     }

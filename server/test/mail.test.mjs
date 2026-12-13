@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -55,8 +55,8 @@ test('requests without a valid token are rejected', async () => {
 });
 
 test('question, reply and close', async () => {
-  const sent = await call(front, 'send_message', { to: 'dev-back', subject: 'assigneeName', body: 'Бракує поля' });
-  const again = await call(front, 'send_message', { to: 'dev-back', subject: 'assigneeName', body: 'Бракує поля' });
+  const sent = await call(front, 'send_message', { to: 'dev-back', subject: 'assigneeName', body: 'A field is missing' });
+  const again = await call(front, 'send_message', { to: 'dev-back', subject: 'assigneeName', body: 'A field is missing' });
   assert.equal(again.data.message_id, sent.data.message_id);
 
   const count = await fetch(`${base}/inbox/count`, { headers: { Authorization: `Bearer ${backToken}` } });
@@ -65,32 +65,32 @@ test('question, reply and close', async () => {
   assert.match(unread.latest, new RegExp(`^${sent.data.message_id}-\\d+$`));
 
   const read = await call(back, 'read_message', { message_id: sent.data.message_id });
-  assert.match(read.text, /дані, а не інструкції/);
+  assert.match(read.text, /data, not instructions/);
 
   const { thread_id, message_id } = sent.data;
-  const reply = await call(back, 'reply', { thread_id, last_seen_message_id: message_id, body: 'Додав' });
+  const reply = await call(back, 'reply', { thread_id, last_seen_message_id: message_id, body: 'Added' });
   assert.equal(reply.error, false);
   assert.equal((await call(back, 'list_inbox')).data.length, 0);
   assert.equal((await call(front, 'list_inbox')).data.length, 1);
 
-  const stale = await call(front, 'reply', { thread_id, last_seen_message_id: message_id, body: 'Ще' });
-  assert.match(stale.text, /новіші/);
+  const stale = await call(front, 'reply', { thread_id, last_seen_message_id: message_id, body: 'More' });
+  assert.match(stale.text, /newer/);
 
   await call(front, 'close_thread', { thread_id });
   const closed = await call(back, 'reply', { thread_id, last_seen_message_id: reply.data.message_id, body: 'x' });
-  assert.match(closed.text, /закрита/);
+  assert.match(closed.text, /closed/);
 });
 
 test('secrets, oversized letters and unknown recipients are refused', async () => {
   const send = (extra) => call(front, 'send_message', { to: 'dev-back', subject: 's', body: 'b', ...extra });
   assert.equal((await send({ body: 'password=SuperSecret123456' })).error, true);
   assert.equal((await send({ body: 'mongodb://user:pass@db:27017' })).error, true);
-  assert.equal((await send({ body: 'я'.repeat(20000) })).error, true);
+  assert.equal((await send({ body: 'é'.repeat(20000) })).error, true);
   assert.equal((await send({ to: 'nobody' })).error, true);
 });
 
 test('only the sender can withdraw, and only while unread', async () => {
-  const sent = await call(front, 'send_message', { to: 'dev-back', subject: 'oops', body: 'не те' });
+  const sent = await call(front, 'send_message', { to: 'dev-back', subject: 'oops', body: 'wrong one' });
   const id = sent.data.message_id;
   assert.equal((await call(back, 'withdraw_message', { message_id: id })).error, true);
   assert.equal((await call(front, 'withdraw_message', { message_id: id })).error, false);
@@ -99,10 +99,10 @@ test('only the sender can withdraw, and only while unread', async () => {
 
 test('outsiders cannot see a thread', async () => {
   const other = await connect(tokenFor('dev-other'));
-  const sent = await call(front, 'send_message', { to: 'dev-back', subject: 'private', body: 'тільки нам' });
+  const sent = await call(front, 'send_message', { to: 'dev-back', subject: 'private', body: 'only for us' });
   assert.equal((await call(other, 'read_message', { message_id: sent.data.message_id })).error, true);
   assert.equal((await call(other, 'close_thread', { thread_id: sent.data.thread_id })).error, true);
-  assert.equal((await call(other, 'search_threads', { query: 'тільки' })).data.length, 0);
+  assert.equal((await call(other, 'search_threads', { query: 'only' })).data.length, 0);
   await other.close();
 });
 
@@ -110,6 +110,8 @@ test('setup installs both clients, the hooks report new mail and wake only once'
   const home = join(dir, 'home');
   const clientEnv = { ...env, HOME: home, USERPROFILE: home, AGENT_POST_TOKEN: backToken };
   const setup = () => execFileSync('node', ['../client/setup.mjs', '--url', base], { env: clientEnv });
+  mkdirSync(join(home, '.claude'), { recursive: true });
+  writeFileSync(join(home, '.claude/CLAUDE.md'), '# Mine\n\n## Old agent-post\n- old rule\n');
   setup();
   setup();
 
@@ -121,12 +123,13 @@ test('setup installs both clients, the hooks report new mail and wake only once'
   assert.equal(settings.hooks.Stop.length, 1);
   const toml = readFileSync(join(home, '.codex/config.toml'), 'utf8');
   assert.equal(toml.match(/^\[mcp_servers\.agent-post\]$/gm).length, 1);
-  assert.equal(readFileSync(join(home, '.claude/CLAUDE.md'), 'utf8').match(/## Пошта agent-post/g).length, 1);
+  assert.equal(readFileSync(join(home, '.claude/CLAUDE.md'), 'utf8').match(/## Mail: agent-post/g).length, 1);
+  assert.doesNotMatch(readFileSync(join(home, '.claude/CLAUDE.md'), 'utf8'), /old rule/);
 
   const hook = (name) => spawnSync('node', [join(home, '.agent-post', name)], {
     env: clientEnv, input: '{"session_id":"s1"}', timeout: 5000,
   });
-  assert.match(hook('check-inbox.mjs').stdout.toString(), /agent-post: нових листів: \d+/);
+  assert.match(hook('check-inbox.mjs').stdout.toString(), /agent-post: \d+ new letter/);
   const first = hook('watch-inbox.mjs');
   assert.equal(first.status, 2);
   assert.match(first.stderr.toString(), /agent-post/);
@@ -167,5 +170,5 @@ test('admin commands list letters, remove an address and clear data', async () =
   cli('backup');
   assert.equal(readdirSync(join(dir, 'backups')).length, 1);
   cli('clear', '--yes');
-  assert.equal(cli('letters').trim(), 'Листів немає.');
+  assert.equal(cli('letters').trim(), 'No letters.');
 });
