@@ -2,6 +2,7 @@ import { All, Controller, Get, Inject, Req, Res, UnauthorizedException } from '@
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
+import { installer } from './installer';
 import { MailService } from './mail.service';
 import { buildMcpServer } from './mcp.tools';
 
@@ -15,6 +16,18 @@ export class AppController {
   @Get('health')
   health() {
     return { ok: true };
+  }
+
+  /** Public: client scripts only, no data and no tokens. */
+  @Get('install.mjs')
+  install(@Req() req: Request, @Res() res: Response) {
+    const host = String(req.headers.host ?? '');
+    if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host)) {
+      res.status(400).end();
+      return;
+    }
+    const local = /^(127\.0\.0\.1|localhost)(:|$)/.test(host);
+    res.type('text/javascript').send(installer(`${local ? 'http' : 'https'}://${host}`));
   }
 
   @Get('inbox/count')

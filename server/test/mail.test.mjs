@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -130,6 +130,27 @@ test('setup installs both clients, the hooks report new mail and wake only once'
   assert.match(first.stderr.toString(), /agent-post/);
   // The same letters must not wake a session again: the watcher keeps waiting until killed.
   assert.equal(hook('watch-inbox.mjs').signal, 'SIGTERM');
+});
+
+test('the installer works without the repository', async () => {
+  const script = await (await fetch(`${base}/install.mjs`, { headers: { Connection: 'close' } })).text();
+  const file = join(dir, 'install.mjs');
+  writeFileSync(file, script);
+  const home = join(dir, 'home2');
+  execFileSync('node', [file], { env: { ...env, HOME: home, USERPROFILE: home, AGENT_POST_TOKEN: backToken } });
+  const claude = JSON.parse(readFileSync(join(home, '.claude.json'), 'utf8'));
+  assert.equal(claude.mcpServers['agent-post'].url, `${base}/mcp`);
+  assert.ok(existsSync(join(home, '.agent-post', 'watch-inbox.mjs')));
+});
+
+test('guessing tokens gets blocked, other clients are not affected', async () => {
+  const attempt = (ip, token) =>
+    fetch(`${base}/inbox/count`, {
+      headers: { Authorization: `Bearer ${token}`, 'X-Forwarded-For': ip, Connection: 'close' },
+    }).then((r) => r.status);
+  for (let i = 0; i < 20; i++) assert.equal(await attempt('203.0.113.7', 'wrong'), 401);
+  assert.equal(await attempt('203.0.113.7', 'wrong'), 429);
+  assert.equal(await attempt('203.0.113.8', backToken), 200);
 });
 
 test('admin commands list letters, remove an address and clear data', async () => {

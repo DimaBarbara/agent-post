@@ -23,7 +23,15 @@ if (flag < 0 || !url?.startsWith('http')) {
   console.error('Usage: node client/setup.mjs --url https://HOST');
   process.exit(1);
 }
-const token = process.env.AGENT_POST_TOKEN ?? (await ask('Токен: '));
+let previous;
+try {
+  previous = JSON.parse(readFileSync(join(home, '.agent-post', 'config.json'), 'utf8')).token;
+} catch {
+  // First install.
+}
+const token =
+  process.env.AGENT_POST_TOKEN ??
+  ((await ask(previous ? 'Токен (Enter - лишити поточний): ' : 'Токен: ')) || previous);
 if (!/^[0-9a-f]{64}$/.test(token)) {
   console.error('Токен має бути рядком із 64 символів (0-9, a-f).');
   process.exit(1);

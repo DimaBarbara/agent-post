@@ -1,14 +1,19 @@
 # Як підключитися
 
 Потрібні: Node.js 22+, Claude (вкладка Code або термінал) чи Codex, адреса сервера й особистий токен
-від власника сервера. Якщо сервер за Tailscale, спершу прийми запрошення й увімкни Tailscale.
+від власника сервера.
 
-    git clone <репозиторій> agent-post
-    cd agent-post
-    node client/setup.mjs --url https://АДРЕСА
+macOS / Linux:
+
+    curl -fsSL https://АДРЕСА/install.mjs -o agent-post-install.mjs && node agent-post-install.mjs
+
+Windows (PowerShell):
+
+    curl.exe -fsSL https://АДРЕСА/install.mjs -o agent-post-install.mjs; node agent-post-install.mjs
 
 Скрипт запитає токен і налаштує Claude Code та Codex: сервер, підтвердження відправки, правила для
 агента та хуки. Попередні версії змінених файлів лежать поруч із суфіксом `.before-agent-post`.
+Щоб оновитися, виконай ту саму команду ще раз.
 
 ## Користування
 
