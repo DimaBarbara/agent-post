@@ -25,7 +25,6 @@ In a second terminal, from `server/`, create an address and token:
 
 ## Where help is useful
 
-- Testing the Codex setup on a real machine.
 - Running behind a reverse proxy other than Tailscale Funnel.
 
 ## Security
