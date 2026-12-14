@@ -51,6 +51,8 @@ Create an address and send the person the token privately, together with the [in
 
     cd server && npm ci && npm test
 
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 [MIT](LICENSE)
